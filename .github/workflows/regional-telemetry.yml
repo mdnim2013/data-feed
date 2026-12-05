@@ -1,0 +1,40 @@
+name: Regional Edge Telemetry
+
+on:
+  schedule:
+    # Run every 2 hours at minute 40 (separate from Global mesh-audit)
+    - cron: '40 */2 * * *'
+  workflow_dispatch:
+
+jobs:
+  edge-probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run Edge Telemetry Pass
+        run: node edge-probe.js
+
+      - name: Publish regional_feed_v3.json to prod Branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git fetch origin prod || true
+          git checkout -B prod origin/prod || git checkout -B prod
+          git checkout main -- edge-probe.js || true
+          git add -f regional_feed_v3.json
+          git commit -m "Sync edge probe telemetry [skip ci]" || echo "No changes to commit"
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prod -f

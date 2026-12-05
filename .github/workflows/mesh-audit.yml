@@ -1,0 +1,196 @@
+name: Mesh Topology Audit
+
+on:
+  schedule:
+    # Hourly execution at minute 15 (Runs 6 parallel runners; finishes in ~6 minutes!)
+    - cron: '15 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_niche:
+        description: 'Single node ID for cloud telemetry probe (e.g. funny_fails, drone_racing). Leave blank for full matrix run.'
+        required: false
+        default: ''
+
+jobs:
+  test-single-niche:
+    name: Single Node Probe (${{ github.event.inputs.test_niche }})
+    if: "${{ github.event.inputs.test_niche != '' }}"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Synchronize Cluster Node Config
+        run: |
+          API_KEY="${{ secrets.TC_API_KEY }}"
+          TARGET_URL="${{ secrets.SOURCE_API_URL }}"
+          if [ -n "$TARGET_URL" ] && [ -n "$API_KEY" ]; then
+            curl -sL -f "${TARGET_URL}?key=$API_KEY" -o node_specs.json || echo "Using local fallback"
+          else
+            echo "Using local fallback"
+          fi
+
+      - name: Execute Single Node Audit
+        run: node index.js
+        env:
+          TEST_NICHE: ${{ github.event.inputs.test_niche }}
+
+      - name: Publish Test Telemetry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git checkout -B prod
+          # Merge test niche data into existing mesh topology
+          node -e '
+            const fs = require("fs");
+            let mesh = {};
+            if (fs.existsSync("mesh_topology.json")) {
+              try { mesh = JSON.parse(fs.readFileSync("mesh_topology.json", "utf8")); } catch(e){}
+            }
+            if (fs.existsSync("validator_data.json")) {
+              try {
+                const test = JSON.parse(fs.readFileSync("validator_data.json", "utf8"));
+                Object.assign(mesh, test);
+                console.log("Merged probe output into mesh_topology.json");
+              } catch(e){}
+            }
+            fs.writeFileSync("mesh_topology.json", JSON.stringify(mesh));
+            fs.writeFileSync("tv_feed_latest.json", JSON.stringify(mesh));
+          '
+          git add -f mesh_topology.json tv_feed_latest.json validator_data.json
+          git commit -m "Sync node probe telemetry for ${{ github.event.inputs.test_niche }} [skip ci]" || echo "No changes to commit"
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prod -f
+
+  validate-nodes:
+    name: Validate Shard ${{ matrix.shard }}
+    if: "${{ github.event.inputs.test_niche == '' }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6] # Runs 6 parallel runners simultaneously!
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Synchronize Cluster Node Config
+        run: |
+          API_KEY="${{ secrets.TC_API_KEY }}"
+          TARGET_URL="${{ secrets.SOURCE_API_URL }}"
+          if [ -n "$TARGET_URL" ] && [ -n "$API_KEY" ]; then
+            curl -sL -f "${TARGET_URL}?shard=${{ matrix.shard }}&key=$API_KEY" -o node_specs.json || echo "Using local fallback"
+          else
+            echo "Using local fallback"
+          fi
+
+      - name: Execute Node Topology Validation
+        run: node index.js
+        env:
+          SHARD_ID: ${{ matrix.shard }}
+
+      - name: Save Shard Telemetry Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: telemetry-shard-${{ matrix.shard }}
+          path: |
+            validator_data.json
+            validator_data_v3.json
+          retention-days: 1
+
+  merge-and-publish:
+    name: Aggregate & Commit Mesh Telemetry
+    needs: validate-nodes
+    if: "${{ github.event.inputs.test_niche == '' }}"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download All Shard Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: shards
+
+      - name: Merge Shard Telemetry
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            let mergedFeed = {};
+            let mergedV3 = {
+              schema_version: 3,
+              shard_id: "merged",
+              workflow: "mesh-audit.yml",
+              region_code: "US",
+              captured_at: new Date().toISOString(),
+              channels: [],
+              videos: []
+            };
+            const seenChannels = new Map();
+            const shardsDir = path.join(process.cwd(), "shards");
+            if (fs.existsSync(shardsDir)) {
+              const entries = fs.readdirSync(shardsDir);
+              for (const entry of entries) {
+                const targetFile = path.join(shardsDir, entry, "validator_data.json");
+                if (fs.existsSync(targetFile)) {
+                  try {
+                    const data = JSON.parse(fs.readFileSync(targetFile, "utf8"));
+                    Object.assign(mergedFeed, data);
+                  } catch(e) {
+                    console.error("Error reading " + targetFile, e);
+                  }
+                }
+                const targetV3 = path.join(shardsDir, entry, "validator_data_v3.json");
+                if (fs.existsSync(targetV3)) {
+                  try {
+                    const v3 = JSON.parse(fs.readFileSync(targetV3, "utf8"));
+                    for (const ch of (v3.channels || [])) {
+                      if (ch.channel_id && !seenChannels.has(ch.channel_id)) seenChannels.set(ch.channel_id, ch);
+                    }
+                    if (Array.isArray(v3.videos)) mergedV3.videos.push(...v3.videos);
+                  } catch(e) {
+                    console.error("Error reading " + targetV3, e);
+                  }
+                }
+              }
+            }
+            mergedV3.channels = Array.from(seenChannels.values());
+            fs.writeFileSync("mesh_topology.json", mergedV3.videos.length > 0 ? JSON.stringify(mergedV3) : JSON.stringify(mergedFeed));
+            fs.writeFileSync("tv_feed_latest.json", JSON.stringify(mergedFeed));
+            console.log(`Merged v3 videos=${mergedV3.videos.length}, channels=${mergedV3.channels.length}, v2 cats=${Object.keys(mergedFeed).length}`);
+          '
+
+      - name: Publish to Stealth prod Branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git checkout -B prod
+          git add -f mesh_topology.json tv_feed_latest.json
+          git commit -m "Auto-update mesh topology verification [skip ci]" || echo "No changes to commit"
+          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prod -f
