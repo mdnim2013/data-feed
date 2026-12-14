@@ -7,3 +7,4 @@ shelves_index.json*
 shelves/
 *.log
 .DS_Store
+._*

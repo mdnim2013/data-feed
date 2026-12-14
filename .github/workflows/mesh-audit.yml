@@ -11,31 +11,40 @@ on:
         required: false
         default: ''
 
+permissions:
+  contents: read
+
+concurrency:
+  group: data-feed-publish
+  cancel-in-progress: false
+
 jobs:
   test-single-niche:
-    name: Single Node Probe (${{ github.event.inputs.test_niche }})
+    name: Single Node Probe
     if: "${{ github.event.inputs.test_niche != '' }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
 
       - name: Synchronize Cluster Node Config
+        env:
+          API_KEY: ${{ secrets.TC_API_KEY }}
+          TARGET_URL: ${{ secrets.SOURCE_API_URL }}
         run: |
-          API_KEY="${{ secrets.TC_API_KEY }}"
-          TARGET_URL="${{ secrets.SOURCE_API_URL }}"
           if [ -n "$TARGET_URL" ] && [ -n "$API_KEY" ]; then
-            curl -sL -f "${TARGET_URL}?key=$API_KEY" -o node_specs.json || echo "Using local fallback"
+            curl -sL -f "${TARGET_URL}?key=${API_KEY}" -o node_specs.json || echo "Using local fallback"
           else
             echo "Using local fallback"
           fi
@@ -47,60 +56,65 @@ jobs:
 
       - name: Publish Test Telemetry
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_NICHE: ${{ github.event.inputs.test_niche }}
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git checkout -B prod
-          # Merge test niche data into existing mesh topology
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cp validator_data.json /tmp/validator_data.json 2>/dev/null || true
+          git fetch origin prod || true
+          git checkout -B prod origin/prod || git checkout -B prod
+          cp /tmp/validator_data.json validator_data.json 2>/dev/null || true
           node -e '
             const fs = require("fs");
             let mesh = {};
-            if (fs.existsSync("mesh_topology.json")) {
-              try { mesh = JSON.parse(fs.readFileSync("mesh_topology.json", "utf8")); } catch(e){}
+            if (fs.existsSync("tv_feed_latest.json")) {
+              try { mesh = JSON.parse(fs.readFileSync("tv_feed_latest.json", "utf8")); } catch(e){}
             }
             if (fs.existsSync("validator_data.json")) {
               try {
                 const test = JSON.parse(fs.readFileSync("validator_data.json", "utf8"));
                 Object.assign(mesh, test);
-                console.log("Merged probe output into mesh_topology.json");
+                console.log("Merged probe output into tv_feed_latest.json");
               } catch(e){}
             }
-            fs.writeFileSync("mesh_topology.json", JSON.stringify(mesh));
             fs.writeFileSync("tv_feed_latest.json", JSON.stringify(mesh));
           '
-          git add -f mesh_topology.json tv_feed_latest.json validator_data.json
-          git commit -m "Sync node probe telemetry for ${{ github.event.inputs.test_niche }} [skip ci]" || echo "No changes to commit"
-          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prod -f
+          git add -f tv_feed_latest.json validator_data.json
+          git commit -m "Sync node probe telemetry for ${TEST_NICHE} [skip ci]" || echo "No changes to commit"
+          git pull --rebase origin prod || true
+          git push origin prod
 
   validate-nodes:
     name: Validate Shard ${{ matrix.shard }}
     if: "${{ github.event.inputs.test_niche == '' }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6] # Runs 6 parallel runners simultaneously!
+        shard: [1, 2, 3, 4, 5, 6]
     permissions:
       contents: read
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
 
       - name: Synchronize Cluster Node Config
+        env:
+          API_KEY: ${{ secrets.TC_API_KEY }}
+          TARGET_URL: ${{ secrets.SOURCE_API_URL }}
+          SHARD_ID: ${{ matrix.shard }}
         run: |
-          API_KEY="${{ secrets.TC_API_KEY }}"
-          TARGET_URL="${{ secrets.SOURCE_API_URL }}"
           if [ -n "$TARGET_URL" ] && [ -n "$API_KEY" ]; then
-            curl -sL -f "${TARGET_URL}?shard=${{ matrix.shard }}&key=$API_KEY" -o node_specs.json || echo "Using local fallback"
+            curl -sL -f "${TARGET_URL}?shard=${SHARD_ID}&key=${API_KEY}" -o node_specs.json || echo "Using local fallback"
           else
             echo "Using local fallback"
           fi
@@ -111,7 +125,7 @@ jobs:
           SHARD_ID: ${{ matrix.shard }}
 
       - name: Save Shard Telemetry Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: telemetry-shard-${{ matrix.shard }}
           path: |
@@ -124,14 +138,15 @@ jobs:
     needs: validate-nodes
     if: "${{ github.event.inputs.test_niche == '' }}"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download All Shard Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: shards
 
@@ -179,18 +194,20 @@ jobs:
               }
             }
             mergedV3.channels = Array.from(seenChannels.values());
-            fs.writeFileSync("mesh_topology.json", mergedV3.videos.length > 0 ? JSON.stringify(mergedV3) : JSON.stringify(mergedFeed));
-            fs.writeFileSync("tv_feed_latest.json", JSON.stringify(mergedFeed));
+            fs.writeFileSync("/tmp/mesh_topology.json", mergedV3.videos.length > 0 ? JSON.stringify(mergedV3) : JSON.stringify(mergedFeed));
+            fs.writeFileSync("/tmp/tv_feed_latest.json", JSON.stringify(mergedFeed));
             console.log(`Merged v3 videos=${mergedV3.videos.length}, channels=${mergedV3.channels.length}, v2 cats=${Object.keys(mergedFeed).length}`);
           '
 
-      - name: Publish to Stealth prod Branch
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish to prod Branch (Preserving regional_feed_v3.json)
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git checkout -B prod
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin prod || true
+          git checkout -B prod origin/prod || git checkout -B prod
+          cp /tmp/mesh_topology.json mesh_topology.json
+          cp /tmp/tv_feed_latest.json tv_feed_latest.json
           git add -f mesh_topology.json tv_feed_latest.json
           git commit -m "Auto-update mesh topology verification [skip ci]" || echo "No changes to commit"
-          git push "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" prod -f
+          git pull --rebase origin prod || true
+          git push origin prod
