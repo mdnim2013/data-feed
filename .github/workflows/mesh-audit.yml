@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       test_niche:
-        description: 'Single node ID for cloud telemetry probe (e.g. funny_fails, drone_racing). Leave blank for full matrix run.'
+        description: 'Single node ID for cloud telemetry probe (e.g. official_trailers_cinema, us_sports_nfl_nba_cfb). Leave blank for full matrix run.'
         required: false
         default: ''
 
@@ -61,8 +61,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           cp validator_data.json /tmp/validator_data.json 2>/dev/null || true
-          git fetch origin prod || true
-          git checkout -B prod origin/prod || git checkout -B prod
+          git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1
+          git checkout -f -B prod refs/remotes/origin/prod
           cp /tmp/validator_data.json validator_data.json 2>/dev/null || true
           node -e '
             const fs = require("fs");
@@ -203,8 +203,8 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git fetch origin prod || true
-          git checkout -B prod origin/prod || git checkout -B prod
+          git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1
+          git checkout -f -B prod refs/remotes/origin/prod
           cp /tmp/mesh_topology.json mesh_topology.json
           cp /tmp/tv_feed_latest.json tv_feed_latest.json
           git add -f mesh_topology.json tv_feed_latest.json

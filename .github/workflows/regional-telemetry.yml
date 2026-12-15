@@ -39,8 +39,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           cp regional_feed_v3.json /tmp/regional_feed_v3.json
-          git fetch origin prod || true
-          git checkout -B prod origin/prod || git checkout -B prod
+          git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1
+          git checkout -f -B prod refs/remotes/origin/prod
           cp /tmp/regional_feed_v3.json regional_feed_v3.json
           git add -f regional_feed_v3.json
           git commit -m "Sync edge probe telemetry [skip ci]" || echo "No changes to commit"
