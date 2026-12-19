@@ -1,10 +1,665 @@
-const fs=require('fs'),path=require('path'),SHARD_ID=process.env.SHARD_ID||'1',TEST_NICHE=process.env.TEST_NICHE||'',REGION_CODE=(process.env.REGION_CODE||'US')['toUpperCase'](),CRAWL_START=Date["now"](),crawlStats={'duration_ms':0x0,'requests_total':0x0,'http_429_count':0x0,'failed_niches':[]};console["log"](TEST_NICHE?'[Mesh\x20Validator\x20v3]\x20Starting\x20Single-Niche\x20Test\x20Crawl\x20for\x20\x22'+TEST_NICHE+"\" ("+REGION_CODE+')...':"[Mesh Validator v3] Starting Shard #"+SHARD_ID+'\x20('+REGION_CODE+")...");let topicsFile=path["join"](__dirname,"node_specs.json");if(!fs["existsSync"](topicsFile))topicsFile=path['join'](__dirname,"nodes_manifest.json");if(!fs['existsSync'](topicsFile))topicsFile=path["join"](__dirname,"topics.json");!fs["existsSync"](topicsFile)&&(console["error"]("FATAL: No topics manifest found."),process["exit"](0x1));const allTopics=JSON["parse"](fs["readFileSync"](topicsFile,"utf8"));!Array["isArray"](allTopics)&&(console['error']("FATAL: Invalid topics configuration format."),process["exit"](0x1));let activeTopics;if(TEST_NICHE)activeTopics=allTopics['filter'](_0x40a705=>_0x40a705['id']===TEST_NICHE),!activeTopics['length']&&(console["error"]("FATAL: Test niche \""+TEST_NICHE+"\" not found."),process["exit"](0x1));else{activeTopics=allTopics["filter"](_0x350a97=>_0x350a97['enabled']!==![]&&Array["isArray"](_0x350a97['keywords'])&&_0x350a97["keywords"]['length']>0x0);const hasMultipleShards=activeTopics["some"](_0x1819a2=>_0x1819a2["shard"]&&_0x1819a2["shard"]!==parseInt(SHARD_ID,0xa));if(hasMultipleShards)activeTopics=activeTopics["filter"](_0x445c9a=>parseInt(_0x445c9a["shard"],0xa)===parseInt(SHARD_ID,0xa));else!activeTopics["every"](_0x20c89f=>_0x20c89f["shard"])&&(activeTopics=activeTopics['filter']((_0x56ad78,_0x4617bd)=>_0x4617bd%0x6+0x1===parseInt(SHARD_ID,0xa)));}const totalKeywords=activeTopics['reduce']((_0x5c10f1,_0x3b3bb6)=>_0x5c10f1+_0x3b3bb6["keywords"]["length"],0x0);console["log"]('[Mesh\x20Validator\x20v3]\x20Loaded\x20'+activeTopics["length"]+'\x20niches,\x20'+totalKeywords+" keywords.");function sleep(_0x2d33ad){return new Promise(_0x1a8b54=>setTimeout(_0x1a8b54,_0x2d33ad));}function parseCompactCount(_0x5269e9){if(!_0x5269e9)return null;const _0x1b8cf3=String(_0x5269e9)['replace'](/,/g,''),_0x37c01f=_0x1b8cf3['match'](/([\d.]+)\s*(K|M|B|thousand|million|billion)?/i);if(!_0x37c01f)return null;const _0x2d5b00=parseFloat(_0x37c01f[0x1]),_0x10a9a7=(_0x37c01f[0x2]||'')["toLowerCase"](),_0x1322c4={'k':0x3e8,'thousand':0x3e8,'m':0xf4240,'million':0xf4240,'b':0x3b9aca00,'billion':0x3b9aca00}[_0x10a9a7]||0x1;return Number["isFinite"](_0x2d5b00)?Math['round'](_0x2d5b00*_0x1322c4):null;}function parseDurationSec(_0x53d020){if(!_0x53d020)return 0x0;const _0x5f371f=String(_0x53d020)['trim']()['split'](':')["map"](_0x39b4df=>parseInt(_0x39b4df,0xa)||0x0);if(_0x5f371f["length"]===0x3)return _0x5f371f[0x0]*0xe10+_0x5f371f[0x1]*0x3c+_0x5f371f[0x2];if(_0x5f371f["length"]===0x2)return _0x5f371f[0x0]*0x3c+_0x5f371f[0x1];if(_0x5f371f['length']===0x1)return _0x5f371f[0x0];return 0x0;}function parseAgeTextToHours(_0x398818){if(!_0x398818)return null;const _0xec1a6=_0x398818["replace"](/^Streamed\s+/i,'')["match"](/(\d+)\s*(second|minute|hour|day|week|month|year)/i);if(!_0xec1a6)return null;const _0x3e29fb=parseInt(_0xec1a6[0x1],0xa),_0x2e2058={'second':0x1/0xe10,'minute':0x1/0x3c,'hour':0x1,'day':0x18,'week':0xa8,'month':0x2d0,'year':0x2238};return _0x3e29fb*(_0x2e2058[_0xec1a6[0x2]["toLowerCase"]()]||0x0);}async function fetchWithBackoff(_0x22b188,_0x349463,_0x457b7a=0x3){for(let _0xde077a=0x0;_0xde077a<=_0x457b7a;_0xde077a++){crawlStats["requests_total"]++;const _0x3ede4f=await fetch(_0x22b188,_0x349463);if(_0x3ede4f["status"]===0x1ad){crawlStats["http_429_count"]++;if(_0xde077a===_0x457b7a)throw new Error("RATE_LIMIT");const _0x53c725=Math["floor"](Math["random"]()*0x1f4);await sleep(Math["pow"](0x2,_0xde077a)*0x3e8+_0x53c725);continue;}return _0x3ede4f;}throw new Error("RATE_LIMIT");}async function getYTConfig(){const _0x4a5846=await fetch('https://www.youtube.com/',{'headers':{'User-Agent':"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"}}),_0x23cab4=await _0x4a5846["text"](),_0x15f123=_0x23cab4["match"](/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/)?.[0x1],_0xe72955=_0x23cab4['match'](/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[0x1],_0x273746=_0x23cab4["match"](/"VISITOR_DATA"\s*:\s*"([^"]+)"/)?.[0x1]||'';if(!_0x15f123||!_0xe72955)throw new Error("Could not extract InnerTube credentials.");return{'apiKey':_0x15f123,'clientVersion':_0xe72955,'visitorData':_0x273746};}function buildYTHeaders(_0x22bcbe){return{'Content-Type':'application/json','X-YouTube-Client-Name':'1','X-YouTube-Client-Version':_0x22bcbe["clientVersion"],'X-YouTube-Bootstrap-Logged-In':"false",..._0x22bcbe["visitorData"]?{'X-Goog-Visitor-Id':_0x22bcbe['visitorData']}:{},'User-Agent':"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"};}async function fetchSearch(_0x1c43d2,_0x221ee2,_0x77d4f4=null,_0xd1ed3b=0x1,_0xde38aa=REGION_CODE){const _0x23881d=[];let _0x44cfe8=null;for(let _0x25bfde=0x0;_0x25bfde<_0xd1ed3b;_0x25bfde++){const _0x5b6629={'context':{'client':{'clientName':"WEB",'clientVersion':_0x1c43d2["clientVersion"],'hl':'en','gl':_0xde38aa,..._0x1c43d2["visitorData"]?{'visitorData':_0x1c43d2['visitorData']}:{}}}};if(_0x44cfe8)_0x5b6629["continuation"]=_0x44cfe8;else{_0x5b6629["query"]=_0x221ee2;if(_0x77d4f4)_0x5b6629["params"]=_0x77d4f4;}try{const _0x627d3a=await fetchWithBackoff("https://www.youtube.com/youtubei/v1/search?key="+_0x1c43d2["apiKey"]+"&prettyPrint=false",{'method':"POST",'headers':{'Content-Type':"application/json",'X-YouTube-Client-Name':'1','X-YouTube-Client-Version':_0x1c43d2['clientVersion'],'User-Agent':"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"},'body':JSON['stringify'](_0x5b6629)}),_0x26a29f=await _0x627d3a["json"](),_0x42f6e8=_0x26a29f["contents"]?.["twoColumnSearchResultsRenderer"]?.["primaryContents"]?.['sectionListRenderer']?.["contents"]||_0x26a29f["onResponseReceivedCommands"]?.[0x0]?.["appendContinuationItemsAction"]?.["continuationItems"]||[],_0x19c043=[];let _0x45b536=null;for(const _0x4f7ca4 of _0x42f6e8){if(_0x4f7ca4["itemSectionRenderer"]?.["contents"])_0x19c043["push"](..._0x4f7ca4["itemSectionRenderer"]["contents"]);else _0x4f7ca4['continuationItemRenderer']?.['continuationEndpoint']?.['continuationCommand']?.["token"]&&(_0x45b536=_0x4f7ca4["continuationItemRenderer"]["continuationEndpoint"]['continuationCommand']['token']);}for(const _0x401f49 of _0x19c043){const _0x240687=_0x401f49['videoRenderer'];if(_0x240687&&_0x240687["videoId"]){const _0x45d7b8=_0x240687["ownerText"]?.["runs"]?.[0x0]||{},_0x465b48=_0x45d7b8["navigationEndpoint"]?.["browseEndpoint"]?.["browseId"]||'',_0x35f659=_0x45d7b8["navigationEndpoint"]?.["browseEndpoint"]?.["canonicalBaseUrl"]||'',_0x4a9387=_0x35f659["startsWith"]('/@')?_0x35f659["slice"](0x1):null,_0x2c58d0=(_0x240687['badges']||[])["map"](_0x247de7=>_0x247de7['metadataBadgeRenderer']?.["label"]||'')["filter"](Boolean),_0x5dc98e=(_0x240687['ownerBadges']||[])["some"](_0x27ee73=>/VERIFIED/i["test"](_0x27ee73['metadataBadgeRenderer']?.["style"]||''));if(_0x5dc98e&&!_0x2c58d0["includes"]("Verified"))_0x2c58d0["push"]("Verified");const _0x3d787f=(_0x240687["thumbnailOverlays"]||[])["map"](_0x1a4f63=>_0x1a4f63["thumbnailOverlayTimeStatusRenderer"]?.['style']||'')["join"]('\x20'),_0x381090=_0x2c58d0["some"](_0x95ece1=>/^LIVE$/i["test"](_0x95ece1))||/LIVE/i["test"](_0x3d787f)||!_0x240687['lengthText']&&!_0x240687["publishedTimeText"],_0x15b542=_0x240687['richThumbnail']?.["movingThumbnailRenderer"]?.["movingThumbnailDetails"]?.["thumbnails"]?.[0x0]?.["url"]||'',_0x2efd0a=(_0x240687["detailedMetadataSnippets"]?.[0x0]?.["snippetText"]?.["runs"]||[])['map'](_0x140df0=>_0x140df0['text']||'')["join"]('')["trim"]();_0x23881d['push']({'videoId':_0x240687["videoId"],'title':_0x240687["title"]?.["runs"]?.[0x0]?.["text"]||'','channelId':_0x465b48,'channelHandle':_0x4a9387,'channelName':_0x45d7b8["text"]||"Unknown Creator",'viewsText':_0x240687["viewCountText"]?.['simpleText']||_0x240687["viewCountText"]?.["runs"]?.['map'](_0x5057ba=>_0x5057ba["text"])['join']('')||"0 views",'publishedText':_0x240687["publishedTimeText"]?.["simpleText"]||(_0x381090?"Streamed 1 hour ago":''),'duration':_0x240687['lengthText']?.["simpleText"]||(_0x381090?"LIVE":"0:00"),'isLive':_0x381090,'isShortShelf':![],'badges':_0x2c58d0,'richThumb':_0x15b542,'description':_0x2efd0a,'channelAvatar':(_0x240687['channelThumbnailSupportedRenderers']?.['channelThumbnailWithLinkRenderer']?.['thumbnail']?.['thumbnails']?.[0]?.['url']||_0x240687['channelThumbnail']?.['thumbnails']?.[0]?.['url']||'')});continue;}const _0x2f0b62=_0x401f49['reelShelfRenderer']?.["items"]||_0x401f49["gridShelfViewModel"]?.["contents"]||[];for(const _0x4216bb of _0x2f0b62){const _0x13e192=_0x4216bb['shortsLockupViewModel']||_0x4216bb["reelItemRenderer"];if(!_0x13e192)continue;const _0x554939=_0x13e192["onTap"]?.["innertubeCommand"]?.['reelWatchEndpoint']?.["videoId"]||_0x13e192["videoId"]||'',_0xdab921=_0x13e192["overlayMetadata"]?.["primaryText"]?.["content"]||_0x13e192["headline"]?.["simpleText"]||'';if(!_0x554939||!_0xdab921)continue;const _0x19c059=_0x13e192["overlayMetadata"]?.["secondaryText"]?.["content"]||_0x13e192["viewCountText"]?.["simpleText"]||'0\x20views';_0x23881d["push"]({'videoId':_0x554939,'title':_0xdab921,'channelId':'','channelHandle':null,'channelName':'YouTube\x20Shorts','viewsText':_0x19c059,'publishedText':'','duration':'0:45','isLive':![],'isShortShelf':!![],'badges':["Shorts"],'richThumb':'','description':''});}const _0x404d63=_0x401f49["lockupViewModel"]||_0x401f49["richItemRenderer"]?.["content"]?.["lockupViewModel"];if(_0x404d63&&_0x404d63["contentId"]&&_0x404d63["contentType"]==="LOCKUP_CONTENT_TYPE_VIDEO"){const _0x247828=_0x404d63["metadata"]?.["lockupMetadataViewModel"]||{},_0x4162d2=_0x247828["title"]?.["content"]||'',_0x5db3fd=_0x247828["metadata"]?.["contentMetadataViewModel"]?.["metadataRows"]||[],_0x4dc48e=_0x5db3fd[0x0]?.["metadataParts"]?.[0x0]?.["text"]?.["content"]||"Unknown Creator",_0x5bfe1c=(_0x5db3fd[0x1]?.["metadataParts"]||[])['map'](_0xb04ec3=>_0xb04ec3["text"]?.['content']||''),_0x535f71=_0x5bfe1c["find"](_0x13d650=>/view/i["test"](_0x13d650))||"0 views",_0x162ed3=_0x5bfe1c["find"](_0x4d734d=>/ago|streamed/i["test"](_0x4d734d))||'';_0x4162d2&&_0x23881d['push']({'videoId':_0x404d63["contentId"],'title':_0x4162d2,'channelId':'','channelHandle':null,'channelName':_0x4dc48e,'viewsText':_0x535f71,'publishedText':_0x162ed3,'duration':"0:00",'isLive':![],'isShortShelf':![],'badges':[],'richThumb':'','description':''});}}if(!_0x45b536)break;_0x44cfe8=_0x45b536,await sleep(0x190);}catch(_0xe91c3f){if(_0xe91c3f["message"]==="RATE_LIMIT")throw _0xe91c3f;break;}}return _0x23881d;}async function run(){const _0x534796=await getYTConfig(),_0x192627={},_0x5313a4=[],_0x392fab=new Map(),_0x362759=new Date()["toISOString"]();let _0x5bc130=0x0;const _0x2d48a0=0xa;for(const _0x342871 of activeTopics){const _0xa12fbd=_0x342871['id'],_0x271145=_0x342871["region_code"]||REGION_CODE,_0xfad6b2=_0x342871['keywords'],_0x58d413=new Map(),_0x4791f8=new Map();for(let _0x52db53=0x0;_0x52db53<_0xfad6b2["length"];_0x52db53+=_0x2d48a0){const _0x1a76e0=_0xfad6b2["slice"](_0x52db53,_0x52db53+_0x2d48a0);await Promise["all"](_0x1a76e0["map"](async _0x5ce171=>{let _0x72349f=[];try{const _0x42ab4f='EgIIAg==',_0x4db22e="EgIIAw==",_0x3d8b27=[fetchSearch(_0x534796,_0x5ce171,_0x4db22e,0x1,_0x271145)["catch"](()=>[]),fetchSearch(_0x534796,_0x5ce171,null,0x1,_0x271145)["catch"](()=>[])];_0xfad6b2['indexOf'](_0x5ce171)<0x2&&_0x3d8b27["push"](fetchSearch(_0x534796,_0x5ce171,_0x42ab4f,0x1,_0x271145)["catch"](()=>[]));const _0x228c18=await Promise["all"](_0x3d8b27);_0x72349f=_0x228c18["flat"]();}catch(_0x864104){_0x864104["message"]==="RATE_LIMIT"&&await sleep(0x7d0);return;}_0x72349f['forEach']((_0x8c3169,_0x3d0d64)=>{if(!_0x8c3169["videoId"]||_0x58d413["has"](_0x8c3169["videoId"]))return;const _0x198d86=parseCompactCount(_0x8c3169["viewsText"])||0x0,_0x786aba=parseAgeTextToHours(_0x8c3169['publishedText']);if(_0x786aba!==null&&_0x786aba>0x18*0x1e)return;const _0x5ae35d=_0x786aba!==null?_0x786aba:_0x198d86>=0xc350?0x2238:0x2d0,_0x149977=_0x5ae35d>0x0&&_0x198d86>0x0?Math['round'](_0x198d86/_0x5ae35d):0x0,_0x330fd8=Number(Math['max'](0x1,Math["min"](8.5,_0x149977/0x1f4+0x1))["toFixed"](0x1)),_0x574e02=Number((Math["log10"](Math['max'](0x1,_0x149977))*0x1e)["toFixed"](0x2)),_0x93ca78=Math["round"](Math['min'](0xa,Math["max"](0x1,_0x330fd8*1.5))),_0x4d872d=parseDurationSec(_0x8c3169["duration"]),_0x59f3f1=_0x4d872d>0x0&&_0x4d872d<=0x3e?'short':'long',_0x44ffda=_0x8c3169["channelId"]||"legacy_"+Buffer["from"](_0x8c3169["channelName"])["toString"]('hex')["slice"](0x0,0x14);const _isSynthShort=_0x8c3169['channelName']==="YouTube Shorts"||_0x44ffda==="legacy_596f7554756265205368";if(!_isSynthShort&&!_0x392fab["has"](_0x44ffda))_0x392fab["set"](_0x44ffda,{'channel_id':_0x44ffda,'handle':_0x8c3169['channelHandle'],'name':_0x8c3169['channelName'],'subscriber_count':null,'avatar_url':_0x8c3169['channelAvatar']||null,'recent_view_samples':[]});if(!_isSynthShort&&_0x198d86>0x0){const _0xeab50d=_0x392fab["get"](_0x44ffda);if(_0xeab50d&&_0xeab50d["recent_view_samples"]["length"]<0x14)_0xeab50d['recent_view_samples']["push"](_0x198d86);}_0x58d413["set"](_0x8c3169['videoId'],[_0x8c3169["videoId"],_0x8c3169['title'],_0x8c3169["channelName"],_0x198d86,_0x8c3169["publishedText"],_0x8c3169['duration'],_0x149977,_0x574e02,_0x93ca78,_0x149977,0x0,0x1,_0x4d872d,_0x8c3169["richThumb"]||'',_0x8c3169['badges']||[],_0x8c3169['isShortShelf']?0x1:0x0]),_0x4791f8['set'](_0x8c3169["videoId"],{'video_id':_0x8c3169["videoId"],'channel_id':_0x44ffda,'channel_name':_0x8c3169["channelName"],'niche_slug':_0xa12fbd,'title':_0x8c3169['title'],'views':_0x198d86,'vph':_0x149977,'duration_sec':_0x4d872d,'duration_text':_0x8c3169["duration"],'format':_0x59f3f1,'published_text':_0x8c3169['publishedText'],'is_live':!!_0x8c3169["isLive"],'badges':_0x8c3169["badges"]||[],'rich_thumb':_0x8c3169["richThumb"]||'','description':_0x8c3169["description"]||'','keyword_rank':_0x3d0d64+0x1,'source_keyword':_0x5ce171,'thumbnail_url':"https://i.ytimg.com/vi/"+_0x8c3169["videoId"]+"/hqdefault.jpg",'channel_avatar':_0x8c3169['channelAvatar']||''});});})),_0x5bc130+=_0x1a76e0["length"],await sleep(0xfa);}const _0x10e2a0=Array["from"](_0x58d413["values"]()),_0x4b609c=_0x10e2a0["filter"](_0x1cc786=>!_0x1cc786[0xf])["sort"]((_0x3c0a17,_0x3f81e0)=>(_0x3f81e0[0x6]||0x0)-(_0x3c0a17[0x6]||0x0)),_0xc97649=_0x10e2a0["filter"](_0x2250fc=>_0x2250fc[0xf])["sort"]((_0x51ef53,_0x48ddcb)=>(_0x48ddcb[0x3]||0x0)-(_0x51ef53[0x3]||0x0))["slice"](0x0,0xf),_0x1b2df0=[..._0x4b609c["slice"](0x0,0x96-_0xc97649["length"]),..._0xc97649]["map"](_0x32c5ca=>_0x32c5ca["slice"](0x0,0xf));_0x192627[_0xa12fbd]=_0x1b2df0;if(_0x1b2df0['length']===0x0)crawlStats["failed_niches"]["push"](_0xa12fbd);const _0x238fa3=new Set(_0x1b2df0['map'](_0x27631a=>_0x27631a[0x0]));for(const [_0x1d1c32,_0x4782ba]of _0x4791f8["entries"]()){if(_0x238fa3["has"](_0x1d1c32))_0x5313a4['push'](_0x4782ba);}}const _0x39af94=new Map();for(const _0x17af15 of _0x5313a4){_0x17af15["channel_id"]&&_0x17af15['channel_id']["startsWith"]('UC')&&_0x39af94["set"](_0x17af15["channel_id"],Math["max"](_0x39af94["get"](_0x17af15["channel_id"])||0x0,_0x17af15["vph"]||0x0));}const _0x2ef3a3=Array["from"](_0x39af94['entries']())["sort"]((_0xc0a523,_0x4b71fd)=>_0x4b71fd[0x1]-_0xc0a523[0x1])['slice'](0x0,0x28)["map"](_0x514632=>_0x514632[0x0]);for(let _0x2b98ef=0x0;_0x2b98ef<_0x2ef3a3["length"];_0x2b98ef+=0x5){const _0x34ed81=_0x2ef3a3['slice'](_0x2b98ef,_0x2b98ef+0x5);await Promise['all'](_0x34ed81["map"](async _0x554c41=>{try{const _0x51afaf=await fetchWithBackoff('https://www.youtube.com/youtubei/v1/browse?key='+_0x534796["apiKey"]+"&prettyPrint=false",{'method':'POST','headers':{'Content-Type':'application/json','X-YouTube-Client-Name':'1','X-YouTube-Client-Version':_0x534796['clientVersion'],'User-Agent':"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"},'body':JSON["stringify"]({'context':{'client':{'clientName':"WEB",'clientVersion':_0x534796["clientVersion"],'hl':'en','gl':REGION_CODE}},'browseId':_0x554c41})},0x1),_0x566bda=await _0x51afaf["json"](),_0x1214a8=JSON["stringify"](_0x566bda["header"]||{})["match"](/([\d.,]+\s*[KMB]?)\s+subscribers/i),_0x200304=_0x1214a8?parseCompactCount(_0x1214a8[0x1]):null;_0x200304!==null&&_0x392fab["has"](_0x554c41)&&(_0x392fab['get'](_0x554c41)["subscriber_count"]=_0x200304);}catch(_0x4820c8){}})),await sleep(0x96);}const _0x59d92a=buildYTHeaders(_0x534796),_0x61bedb={'clientName':"WEB",'clientVersion':_0x534796["clientVersion"],'hl':'en','gl':REGION_CODE,..._0x534796['visitorData']?{'visitorData':_0x534796["visitorData"]}:{}},_0x2f5638=[..._0x5313a4]["filter"](_0x4af608=>_0x4af608["channel_name"]!=="YouTube Shorts")["sort"]((_0x58dc59,_0x24299f)=>(_0x24299f['vph']||0x0)-(_0x58dc59['vph']||0x0))["slice"](0x0,0x19),_0x3534b1=new Map();for(let _0x3009ea=0x0;_0x3009ea<_0x2f5638["length"];_0x3009ea+=0x5){const _0x5db97c=_0x2f5638["slice"](_0x3009ea,_0x3009ea+0x5);await Promise['all'](_0x5db97c['map'](async _0x27098f=>{let _0x27be9d='',_0x475f4d='',_0x3fad08=[],_0x40f1c6=null;try{const _0x2c26a3=await fetchWithBackoff("https://www.youtube.com/youtubei/v1/player?key="+_0x534796["apiKey"]+"&prettyPrint=false",{'method':"POST",'headers':_0x59d92a,'body':JSON["stringify"]({'context':{'client':_0x61bedb},'videoId':_0x27098f["video_id"]})},0x1),_0xdc7b33=await _0x2c26a3["json"](),_0x3e642a=_0xdc7b33["microformat"]?.["playerMicroformatRenderer"]||{},_0x464471=_0xdc7b33["videoDetails"]||{};_0x27be9d=_0x3e642a["publishDate"]||_0x3e642a["uploadDate"]||'',_0x475f4d=_0x3e642a["category"]||'',_0x3fad08=Array["isArray"](_0x464471["keywords"])?_0x464471['keywords']["slice"](0x0,0xf):[];}catch(_0x5951fb){}try{const _0x54eb81=await fetchWithBackoff("https://www.youtube.com/youtubei/v1/next?key="+_0x534796["apiKey"]+"&prettyPrint=false",{'method':"POST",'headers':_0x59d92a,'body':JSON["stringify"]({'context':{'client':_0x61bedb},'videoId':_0x27098f["video_id"]})},0x1),_0x330ecd=await _0x54eb81['json'](),_0xd9359=JSON["stringify"](_0x330ecd);if(!_0x27be9d){const _0x25a2a6=_0xd9359["match"](/"dateText":\{"simpleText":"([^"]+)"\}/);if(_0x25a2a6&&_0x25a2a6[0x1]){const _0xbe7ea7=Date["parse"](_0x25a2a6[0x1]);if(Number["isFinite"](_0xbe7ea7))_0x27be9d=new Date(_0xbe7ea7)["toISOString"]();}}const _0x707b4b=_0xd9359["match"](/"accessibilityText":"([^"]*?like this video along with ([\d.,]+(?:\s*(?:thousand|million|[KMB]))?) other people[^"]*)"/i)||_0xd9359['match'](/"accessibilityText":"([\d.,]+(?:\s*(?:thousand|million|[KMB]))?)\s+likes"/i);if(_0x707b4b)_0x40f1c6=parseCompactCount(_0x707b4b[0x2]||_0x707b4b[0x1]);}catch(_0x512bbd){}(_0x27be9d||_0x3fad08['length']||_0x40f1c6!==null)&&_0x3534b1["set"](_0x27098f["video_id"],{'published_at':_0x27be9d,'yt_category':_0x475f4d,'tags':_0x3fad08,'like_count':_0x40f1c6});})),await sleep(0x78);}const _0x15777d=[..._0x5313a4]['filter'](_0x1ab15f=>_0x1ab15f["format"]==="short"&&_0x1ab15f["channel_name"]==="YouTube Shorts")["sort"]((_0x274a61,_0x2c9bf9)=>(_0x2c9bf9["views"]||0x0)-(_0x274a61["views"]||0x0))['slice'](0x0,0xa);for(let _0x30f45d=0x0;_0x30f45d<_0x15777d["length"];_0x30f45d+=0x5){const _0x28a029=_0x15777d["slice"](_0x30f45d,_0x30f45d+0x5);await Promise["all"](_0x28a029["map"](async _0x298be0=>{try{const _0x45beab=await fetchWithBackoff("https://www.youtube.com/youtubei/v1/reel/reel_item_watch?key="+_0x534796["apiKey"]+"&prettyPrint=false",{'method':"POST",'headers':_0x59d92a,'body':JSON["stringify"]({'context':{'client':_0x61bedb},'playerRequest':{'videoId':_0x298be0["video_id"]},'disablePlayerResponse':!![]})},0x1),_0x458d11=await _0x45beab["json"](),_0x44d2bd=JSON["stringify"](_0x458d11),_0x2989bd=_0x44d2bd["match"](/"videoDescriptionHeaderRenderer":\{"channel":\{"simpleText":"([^"]+)"\}/)?.[0x1],_0x48b235=_0x44d2bd["match"](/"publishDate":\{"simpleText":"([^"]+)"\}/)?.[0x1],_0x2b4829=_0x44d2bd["match"](/"accessibilityText":"([\d,]+)\s+likes"/i)?.[0x1],_0x90176b=_0x44d2bd['match'](/"accessibilityText":"View ([\d.,]+(?:\s*[KMB])?) comments"/i)?.[0x1],_0xe961a6=_0x44d2bd["match"](/"views":\{"simpleText":"([\d,]+)\s+views"/i)?.[0x1];if(_0x2989bd)_0x298be0["channel_name"]=_0x2989bd;if(_0xe961a6)_0x298be0["views"]=parseInt(_0xe961a6["replace"](/,/g,''),0xa)||_0x298be0["views"];if(_0x2b4829)_0x298be0['like_count']=parseInt(_0x2b4829['replace'](/,/g,''),0xa);if(_0x90176b)_0x298be0['comment_count']=parseCompactCount(_0x90176b);if(_0x48b235){const _0x1b6b3e=Date["parse"](_0x48b235);if(Number['isFinite'](_0x1b6b3e)){_0x298be0["published_at"]=new Date(_0x1b6b3e)['toISOString']();const _0xe4848=Math["max"](0x1,(Date['now']()-_0x1b6b3e)/0x36ee80);if(_0x298be0["views"]>0x0)_0x298be0["vph"]=Math['round'](_0x298be0['views']/_0xe4848);}}}catch(_0xfcf5fc){}})),await sleep(0x64);}for(const _0xa22302 of _0x5313a4){const _0x205149=_0x3534b1['get'](_0xa22302["video_id"]);if(!_0x205149)continue;if(_0x205149["published_at"]){_0xa22302["published_at"]=_0x205149["published_at"];const _0x46c3a1=Date["parse"](_0x205149["published_at"]);if(Number['isFinite'](_0x46c3a1)&&_0x46c3a1>0x0&&_0xa22302["views"]>0x0){const _0x4a8a39=Math["max"](0.25,(Date["now"]()-_0x46c3a1)/0x36ee80);_0xa22302["vph"]=Math["round"](_0xa22302["views"]/_0x4a8a39);}}if(_0x205149["yt_category"])_0xa22302['yt_category']=_0x205149["yt_category"];if(_0x205149["tags"]["length"])_0xa22302["tags"]=_0x205149['tags'];if(_0x205149["like_count"]!==null)_0xa22302["like_count"]=_0x205149["like_count"];}
-const _maxAgeMs=30*24*3600*1000,_nowMs=Date.now(),_droppedIds=new Set();
-const _filteredVideos=_0x5313a4.filter(v=>{
-  if(v.channel_name==="YouTube Shorts"||v.channel_id==="legacy_596f7554756265205368"){_droppedIds.add(v.video_id);return false;}
-  if(v.published_at){const ts=Date.parse(v.published_at);if(Number.isFinite(ts)&&(_nowMs-ts)>_maxAgeMs){_droppedIds.add(v.video_id);return false;}}
-  return true;
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const SHARD_ID = process.env.SHARD_ID || '1';
+const TEST_NICHE = process.env.TEST_NICHE || '';
+const REGION_CODE = (process.env.REGION_CODE || 'US').toUpperCase();
+const CRAWL_START = Date.now();
+const crawlStats = {
+  duration_ms: 0,
+  requests_total: 0,
+  http_429_count: 0,
+  failed_niches: [],
+  delta_vph_hits: 0,
+  filtered_live_or_corrupt: 0,
+};
+
+console.log(
+  TEST_NICHE
+    ? `[Mesh Validator v3] Starting Single-Niche Test Crawl for "${TEST_NICHE}" (${REGION_CODE})...`
+    : `[Mesh Validator v3] Starting Shard #${SHARD_ID} (${REGION_CODE})...`
+);
+
+let topicsFile = path.join(__dirname, 'node_specs.json');
+if (!fs.existsSync(topicsFile)) topicsFile = path.join(__dirname, 'nodes_manifest.json');
+if (!fs.existsSync(topicsFile)) topicsFile = path.join(__dirname, 'topics.json');
+if (!fs.existsSync(topicsFile)) {
+  console.error('FATAL: No topics manifest found.');
+  process.exit(1);
+}
+
+const allTopics = JSON.parse(fs.readFileSync(topicsFile, 'utf8'));
+if (!Array.isArray(allTopics)) {
+  console.error('FATAL: Invalid topics configuration format.');
+  process.exit(1);
+}
+
+let activeTopics;
+if (TEST_NICHE) {
+  activeTopics = allTopics.filter(t => t.id === TEST_NICHE);
+  if (!activeTopics.length) {
+    console.error(`FATAL: Test niche "${TEST_NICHE}" not found.`);
+    process.exit(1);
+  }
+} else {
+  activeTopics = allTopics.filter(t => t.enabled !== false && Array.isArray(t.keywords) && t.keywords.length > 0);
+  const hasMultipleShards = activeTopics.some(t => t.shard && t.shard !== parseInt(SHARD_ID, 10));
+  if (hasMultipleShards) {
+    activeTopics = activeTopics.filter(t => parseInt(t.shard, 10) === parseInt(SHARD_ID, 10));
+  } else if (!activeTopics.every(t => t.shard)) {
+    activeTopics = activeTopics.filter((_, idx) => (idx % 6) + 1 === parseInt(SHARD_ID, 10));
+  }
+}
+
+// GITHUB-SORT-2: Load stateful prev_views.json restored from prod branch
+let prevViewsMap = {};
+const prevViewsPath = path.join(__dirname, 'prev_views.json');
+if (fs.existsSync(prevViewsPath)) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(prevViewsPath, 'utf8'));
+    if (parsed && typeof parsed === 'object') prevViewsMap = parsed;
+    console.log(`[Mesh Validator v3] Loaded ${Object.keys(prevViewsMap).length} historical view entries from prev_views.json`);
+  } catch (e) {
+    console.warn('[Mesh Validator v3] Warning: prev_views.json corrupt; starting fresh.');
+  }
+}
+
+const totalKeywords = activeTopics.reduce((acc, t) => acc + t.keywords.length, 0);
+console.log(`[Mesh Validator v3] Loaded ${activeTopics.length} niches, ${totalKeywords} keywords.`);
+
+const CINEMA_NICHE_RE = /(trailers|cinema|bollywood|movie|kdrama|k-drama|tv-series|anime|web-series|ott)/i;
+const LIVE_OR_CRICKET_SPAM_RE = /(🔴|^\s*live\s*:|\blive\s+score\b|\bind\s+vs\s+sl\b|\bmatch\s+talk\b|\bodi\s+live\b|\bcricket\s+live\b|\blive\s+stream\b|\b24\/7\b)/i;
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function parseCompactCount(str) {
+  if (!str) return null;
+  const cleaned = String(str).replace(/,/g, '');
+  const m = cleaned.match(/([\d.]+)\s*(K|M|B|thousand|million|billion)?/i);
+  if (!m) return null;
+  const num = parseFloat(m[1]);
+  const unit = (m[2] || '').toLowerCase();
+  const mult = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 }[unit] || 1;
+  return Number.isFinite(num) ? Math.round(num * mult) : null;
+}
+
+function parseDurationSec(str) {
+  if (!str) return 0;
+  const parts = String(str).trim().split(':').map(x => parseInt(x, 10) || 0);
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 1) return parts[0];
+  return 0;
+}
+
+function parseAgeTextToHours(str) {
+  if (!str) return null;
+  const m = String(str).replace(/^Streamed\s+/i, '').match(/(\d+)\s*(second|minute|hour|day|week|month|year)/i);
+  if (!m) return null;
+  const val = parseInt(m[1], 10);
+  const unit = m[2].toLowerCase();
+  const mult = { second: 1 / 3600, minute: 1 / 60, hour: 1, day: 24, week: 168, month: 720, year: 8760 };
+  return val * (mult[unit] || 0);
+}
+
+function computePulseScore(vph, ageHours, currentVph) {
+  const safeVph = Math.max(0, Number(vph) || 0);
+  const safeAge = Math.max(1, Number(ageHours) || 720);
+  const recencyBoost = Math.exp(-safeAge / 48); // 48h smooth exponential decay
+  let score = Math.log10(safeVph + 1) * 28 * (0.65 + 0.85 * recencyBoost);
+  if (currentVph > safeVph && currentVph >= 50) {
+    score *= 1.5;
+  }
+  return Number(score.toFixed(2));
+}
+
+function isCorruptViews(views, ageHours, badges) {
+  const bStr = Array.isArray(badges) ? badges.join(' ').toLowerCase() : '';
+  const isPremiere = bStr.includes('premiere');
+  if (!isPremiere && ageHours !== null && ageHours < 24 && views > 25000000) return true;
+  if (ageHours !== null && ageHours < 8760 && views > 2000000000) return true;
+  return false;
+}
+
+async function fetchWithBackoff(url, opts, retries = 3) {
+  for (let i = 0; i <= retries; i++) {
+    crawlStats.requests_total++;
+    const res = await fetch(url, opts);
+    if (res.status === 429) {
+      crawlStats.http_429_count++;
+      if (i === retries) throw new Error('RATE_LIMIT');
+      await sleep(Math.pow(2, i) * 1000 + Math.floor(Math.random() * 500));
+      continue;
+    }
+    return res;
+  }
+  throw new Error('RATE_LIMIT');
+}
+
+async function getYTConfig() {
+  const res = await fetch('https://www.youtube.com/', {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    },
+  });
+  const html = await res.text();
+  const apiKey = html.match(/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/)?.[1];
+  const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[1];
+  const visitorData = html.match(/"VISITOR_DATA"\s*:\s*"([^"]+)"/)?.[1] || '';
+  if (!apiKey || !clientVersion) throw new Error('Could not extract InnerTube credentials.');
+  return { apiKey, clientVersion, visitorData };
+}
+
+function buildYTHeaders(cfg) {
+  return {
+    'Content-Type': 'application/json',
+    'X-YouTube-Client-Name': '1',
+    'X-YouTube-Client-Version': cfg.clientVersion,
+    'X-YouTube-Bootstrap-Logged-In': 'false',
+    ...(cfg.visitorData ? { 'X-Goog-Visitor-Id': cfg.visitorData } : {}),
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  };
+}
+
+async function fetchSearch(cfg, query, params = null, pages = 1, gl = REGION_CODE) {
+  const out = [];
+  let continuation = null;
+  for (let p = 0; p < pages; p++) {
+    const body = {
+      context: {
+        client: {
+          clientName: 'WEB',
+          clientVersion: cfg.clientVersion,
+          hl: 'en',
+          gl,
+          ...(cfg.visitorData ? { visitorData: cfg.visitorData } : {}),
+        },
+      },
+    };
+    if (continuation) body.continuation = continuation;
+    else {
+      body.query = query;
+      if (params) body.params = params;
+    }
+    try {
+      const res = await fetchWithBackoff(`https://www.youtube.com/youtubei/v1/search?key=${cfg.apiKey}&prettyPrint=false`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-YouTube-Client-Name': '1',
+          'X-YouTube-Client-Version': cfg.clientVersion,
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      const sections =
+        json.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ||
+        json.onResponseReceivedCommands?.[0]?.appendContinuationItemsAction?.continuationItems ||
+        [];
+      const items = [];
+      let nextToken = null;
+      for (const sec of sections) {
+        if (sec.itemSectionRenderer?.contents) items.push(...sec.itemSectionRenderer.contents);
+        else if (sec.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token) {
+          nextToken = sec.continuationItemRenderer.continuationEndpoint.continuationCommand.token;
+        }
+      }
+      for (const item of items) {
+        const vr = item.videoRenderer;
+        if (vr && vr.videoId) {
+          const ownerRun = vr.ownerText?.runs?.[0] || {};
+          const channelId = ownerRun.navigationEndpoint?.browseEndpoint?.browseId || '';
+          const canonBase = ownerRun.navigationEndpoint?.browseEndpoint?.canonicalBaseUrl || '';
+          const channelHandle = canonBase.startsWith('/@') ? canonBase.slice(1) : null;
+          const badges = (vr.badges || []).map(b => b.metadataBadgeRenderer?.label || '').filter(Boolean);
+          const isVerified = (vr.ownerBadges || []).some(b => /VERIFIED/i.test(b.metadataBadgeRenderer?.style || ''));
+          if (isVerified && !badges.includes('Verified')) badges.push('Verified');
+          const overlayStyles = (vr.thumbnailOverlays || []).map(o => o.thumbnailOverlayTimeStatusRenderer?.style || '').join(' ');
+          const isLive = badges.some(b => /^LIVE$/i.test(b)) || /LIVE/i.test(overlayStyles) || (!vr.lengthText && !vr.publishedTimeText);
+          const richThumb = vr.richThumbnail?.movingThumbnailRenderer?.movingThumbnailDetails?.thumbnails?.[0]?.url || '';
+          const description = (vr.detailedMetadataSnippets?.[0]?.snippetText?.runs || []).map(r => r.text || '').join('').trim();
+          const channelAvatar =
+            vr.channelThumbnailSupportedRenderers?.channelThumbnailWithLinkRenderer?.thumbnail?.thumbnails?.[0]?.url ||
+            vr.channelThumbnail?.thumbnails?.[0]?.url ||
+            '';
+          out.push({
+            videoId: vr.videoId,
+            title: vr.title?.runs?.[0]?.text || '',
+            channelId,
+            channelHandle,
+            channelName: ownerRun.text || 'Unknown Creator',
+            viewsText: vr.viewCountText?.simpleText || vr.viewCountText?.runs?.map(r => r.text).join('') || '0 views',
+            publishedText: vr.publishedTimeText?.simpleText || (isLive ? 'Streamed 1 hour ago' : ''),
+            duration: vr.lengthText?.simpleText || (isLive ? 'LIVE' : '0:00'),
+            isLive,
+            isShortShelf: false,
+            badges,
+            richThumb,
+            description,
+            channelAvatar,
+          });
+          continue;
+        }
+        const reels = item.reelShelfRenderer?.items || item.gridShelfViewModel?.contents || [];
+        for (const r of reels) {
+          const sr = r.shortsLockupViewModel || r.reelItemRenderer;
+          if (!sr) continue;
+          const vid = sr.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId || sr.videoId || '';
+          const title = sr.overlayMetadata?.primaryText?.content || sr.headline?.simpleText || '';
+          if (!vid || !title) continue;
+          const viewsText = sr.overlayMetadata?.secondaryText?.content || sr.viewCountText?.simpleText || '0 views';
+          out.push({
+            videoId: vid,
+            title,
+            channelId: '',
+            channelHandle: null,
+            channelName: 'YouTube Shorts',
+            viewsText,
+            publishedText: '',
+            duration: '0:45',
+            isLive: false,
+            isShortShelf: true,
+            badges: ['Shorts'],
+            richThumb: '',
+            description: '',
+          });
+        }
+        const lv = item.lockupViewModel || item.richItemRenderer?.content?.lockupViewModel;
+        if (lv && lv.contentId && lv.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO') {
+          const md = lv.metadata?.lockupMetadataViewModel || {};
+          const title = md.title?.content || '';
+          const rows = md.metadata?.contentMetadataViewModel?.metadataRows || [];
+          const chName = rows[0]?.metadataParts?.[0]?.text?.content || 'Unknown Creator';
+          const parts = (rows[1]?.metadataParts || []).map(x => x.text?.content || '');
+          const viewsText = parts.find(x => /view/i.test(x)) || '0 views';
+          const publishedText = parts.find(x => /ago|streamed/i.test(x)) || '';
+          if (title) {
+            out.push({
+              videoId: lv.contentId,
+              title,
+              channelId: '',
+              channelHandle: null,
+              channelName: chName,
+              viewsText,
+              publishedText,
+              duration: '0:00',
+              isLive: false,
+              isShortShelf: false,
+              badges: [],
+              richThumb: '',
+              description: '',
+            });
+          }
+        }
+      }
+      if (!nextToken) break;
+      continuation = nextToken;
+      await sleep(400);
+    } catch (err) {
+      if (err.message === 'RATE_LIMIT') throw err;
+      break;
+    }
+  }
+  return out;
+}
+
+async function run() {
+  const ytCfg = await getYTConfig();
+  const v2Feed = {};
+  const v3Videos = [];
+  const channelsMap = new Map();
+  const capturedAtIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const batchSize = 10;
+
+  for (const topic of activeTopics) {
+    const topicId = topic.id;
+    const topicRegion = topic.region_code || REGION_CODE;
+    const keywords = topic.keywords;
+    const isCinemaNiche = CINEMA_NICHE_RE.test(topicId);
+    const topicV2Map = new Map();
+    const topicV3Map = new Map();
+
+    for (let i = 0; i < keywords.length; i += batchSize) {
+      const slice = keywords.slice(i, i + batchSize);
+      await Promise.all(
+        slice.map(async kw => {
+          let results = [];
+          try {
+            const pToday = 'EgIIAg==';
+            const pWeek = 'EgIIAw==';
+            const reqs = [
+              fetchSearch(ytCfg, kw, pWeek, 1, topicRegion).catch(() => []),
+              fetchSearch(ytCfg, kw, null, 1, topicRegion).catch(() => []),
+            ];
+            if (keywords.indexOf(kw) < 2) {
+              reqs.push(fetchSearch(ytCfg, kw, pToday, 1, topicRegion).catch(() => []));
+            }
+            results = (await Promise.all(reqs)).flat();
+          } catch (err) {
+            if (err.message === 'RATE_LIMIT') await sleep(2000);
+            return;
+          }
+
+          results.forEach((item, rankIdx) => {
+            if (!item.videoId || topicV2Map.has(item.videoId)) return;
+
+            // GITHUB-SORT-2: Filter livestreams & cricket live spam from cinema/entertainment niches
+            if (isCinemaNiche && (item.isLive || LIVE_OR_CRICKET_SPAM_RE.test(item.title))) {
+              crawlStats.filtered_live_or_corrupt++;
+              return;
+            }
+
+            const views = parseCompactCount(item.viewsText) || 0;
+            const parsedAgeHrs = parseAgeTextToHours(item.publishedText);
+            if (parsedAgeHrs !== null && parsedAgeHrs > 24 * 30) return;
+
+            if (isCorruptViews(views, parsedAgeHrs, item.badges)) {
+              crawlStats.filtered_live_or_corrupt++;
+              return;
+            }
+
+            const ageHours = parsedAgeHrs !== null ? Math.max(0.5, parsedAgeHrs) : views >= 50000 ? 8760 : 720;
+            const lifetimeVph = ageHours > 0 && views > 0 ? Math.round(views / ageHours) : 0;
+
+            // GITHUB-SORT-2: Real stateful delta current_vph from prev_views.json (>= 25m old, <= 48h old)
+            let currentVph = Math.round(views / Math.max(2, ageHours));
+            let hasRealDelta = false;
+            const prev = prevViewsMap[item.videoId];
+            if (prev && typeof prev.views === 'number' && typeof prev.ts === 'number') {
+              const dtSecs = (nowMs - prev.ts) / 1000;
+              if (dtSecs >= 1500 && dtSecs <= 48 * 3600) {
+                const dv = Math.max(0, views - prev.views);
+                const rawDelta = Math.round((dv / dtSecs) * 3600);
+                currentVph = Math.min(500000, rawDelta);
+                hasRealDelta = true;
+                crawlStats.delta_vph_hits++;
+              }
+            }
+
+            const performance = computePulseScore(lifetimeVph, ageHours, currentVph);
+            let momentum = 0; // 2=Surging, 1=Rising, 0=Steady, -1=Fading
+            if (hasRealDelta) {
+              if (currentVph >= 1.4 * lifetimeVph && currentVph >= 30) momentum = 2;
+              else if (currentVph >= 1.1 * lifetimeVph && currentVph >= 20) momentum = 1;
+              else if (currentVph < 0.6 * lifetimeVph && ageHours > 12) momentum = -1;
+            }
+
+            const durSec = parseDurationSec(item.duration);
+            const format = durSec > 0 && durSec <= 62 ? 'short' : 'long';
+            const channelId =
+              item.channelId ||
+              'legacy_' + Buffer.from(item.channelName || 'Creator').toString('hex').slice(0, 20);
+            const isSynthShort = item.channelName === 'YouTube Shorts' || channelId === 'legacy_596f7554756265205368';
+
+            if (!isSynthShort && !channelsMap.has(channelId)) {
+              channelsMap.set(channelId, {
+                channel_id: channelId,
+                handle: item.channelHandle,
+                name: item.channelName,
+                subscriber_count: null,
+                avatar_url: item.channelAvatar || null,
+                recent_view_samples: [],
+              });
+            }
+            if (!isSynthShort && views > 0) {
+              const chObj = channelsMap.get(channelId);
+              if (chObj && chObj.recent_view_samples.length < 20) {
+                chObj.recent_view_samples.push(views);
+              }
+            }
+
+            // Compact v2 row: [0:id, 1:title, 2:channel, 3:views, 4:time_ago, 5:dur, 6:lifetime_vph, 7:performance, 8:momentum, 9:current_vph, 10:accel, 11:outlier, 12:dur_sec, 13:richThumb, 14:badges, 15:isShortShelf]
+            topicV2Map.set(item.videoId, [
+              item.videoId,
+              item.title,
+              item.channelName,
+              views,
+              item.publishedText,
+              item.duration,
+              lifetimeVph,
+              performance,
+              momentum,
+              currentVph,
+              0,
+              1,
+              durSec,
+              item.richThumb || '',
+              item.badges || [],
+              item.isShortShelf ? 1 : 0,
+            ]);
+
+            topicV3Map.set(item.videoId, {
+              video_id: item.videoId,
+              channel_id: channelId,
+              channel_name: item.channelName,
+              niche_slug: topicId,
+              title: item.title,
+              views,
+              vph: lifetimeVph,
+              current_vph: currentVph,
+              has_real_delta: hasRealDelta,
+              performance,
+              momentum,
+              duration_sec: durSec,
+              duration_text: item.duration,
+              format,
+              published_text: item.publishedText,
+              is_live: !!item.isLive,
+              badges: item.badges || [],
+              rich_thumb: item.richThumb || '',
+              description: item.description || '',
+              keyword_rank: rankIdx + 1,
+              source_keyword: kw,
+              thumbnail_url: `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`,
+              channel_avatar: item.channelAvatar || '',
+            });
+          });
+        })
+      );
+      await sleep(250);
+    }
+
+    // GITHUB-SORT-2: Pre-sort every category array directly on GitHub by current_vph DESC, tie-breaker performance DESC
+    const allRows = Array.from(topicV2Map.values());
+    const longRows = allRows
+      .filter(r => !r[15])
+      .sort((a, b) => (b[9] || 0) - (a[9] || 0) || (b[7] || 0) - (a[7] || 0));
+    const shortRows = allRows
+      .filter(r => r[15])
+      .sort((a, b) => (b[3] || 0) - (a[3] || 0))
+      .slice(0, 15);
+    const mergedRows = [...longRows.slice(0, 150 - shortRows.length), ...shortRows].map(r => r.slice(0, 15));
+    v2Feed[topicId] = mergedRows;
+    if (mergedRows.length === 0) crawlStats.failed_niches.push(topicId);
+
+    const keepIds = new Set(mergedRows.map(r => r[0]));
+    for (const [vid, vObj] of topicV3Map.entries()) {
+      if (keepIds.has(vid)) v3Videos.push(vObj);
+    }
+  }
+
+  // Enrich top 40 UC channels subscriber counts
+  const chanMaxVph = new Map();
+  for (const v of v3Videos) {
+    if (v.channel_id && v.channel_id.startsWith('UC')) {
+      chanMaxVph.set(v.channel_id, Math.max(chanMaxVph.get(v.channel_id) || 0, v.current_vph || v.vph || 0));
+    }
+  }
+  const topChans = Array.from(chanMaxVph.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 40)
+    .map(x => x[0]);
+  for (let i = 0; i < topChans.length; i += 5) {
+    await Promise.all(
+      topChans.slice(i, i + 5).map(async cid => {
+        try {
+          const res = await fetchWithBackoff(
+            `https://www.youtube.com/youtubei/v1/browse?key=${ytCfg.apiKey}&prettyPrint=false`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-YouTube-Client-Name': '1',
+                'X-YouTube-Client-Version': ytCfg.clientVersion,
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+              },
+              body: JSON.stringify({
+                context: { client: { clientName: 'WEB', clientVersion: ytCfg.clientVersion, hl: 'en', gl: REGION_CODE } },
+                browseId: cid,
+              }),
+            },
+            1
+          );
+          const json = await res.json();
+          const m = JSON.stringify(json.header || {}).match(/([\d.,]+\s*[KMB]?)\s+subscribers/i);
+          const subs = m ? parseCompactCount(m[1]) : null;
+          if (subs !== null && channelsMap.has(cid)) {
+            channelsMap.get(cid).subscriber_count = subs;
+          }
+        } catch (_) {}
+      })
+    );
+    await sleep(150);
+  }
+
+  // Enrich top 25 videos with exact publishDate, tags, like_count
+  const ytHeaders = buildYTHeaders(ytCfg);
+  const clientCtx = {
+    clientName: 'WEB',
+    clientVersion: ytCfg.clientVersion,
+    hl: 'en',
+    gl: REGION_CODE,
+    ...(ytCfg.visitorData ? { visitorData: ytCfg.visitorData } : {}),
+  };
+  const topVids = [...v3Videos]
+    .filter(v => v.channel_name !== 'YouTube Shorts')
+    .sort((a, b) => (b.current_vph || b.vph || 0) - (a.current_vph || a.vph || 0))
+    .slice(0, 25);
+  const metaEnrich = new Map();
+  for (let i = 0; i < topVids.length; i += 5) {
+    await Promise.all(
+      topVids.slice(i, i + 5).map(async v => {
+        let pubDate = '';
+        let ytCat = '';
+        let tags = [];
+        let likeCount = null;
+        try {
+          const res = await fetchWithBackoff(
+            `https://www.youtube.com/youtubei/v1/player?key=${ytCfg.apiKey}&prettyPrint=false`,
+            { method: 'POST', headers: ytHeaders, body: JSON.stringify({ context: { client: clientCtx }, videoId: v.video_id }) },
+            1
+          );
+          const json = await res.json();
+          const mf = json.microformat?.playerMicroformatRenderer || {};
+          const vd = json.videoDetails || {};
+          pubDate = mf.publishDate || mf.uploadDate || '';
+          ytCat = mf.category || '';
+          tags = Array.isArray(vd.keywords) ? vd.keywords.slice(0, 15) : [];
+        } catch (_) {}
+        try {
+          const res = await fetchWithBackoff(
+            `https://www.youtube.com/youtubei/v1/next?key=${ytCfg.apiKey}&prettyPrint=false`,
+            { method: 'POST', headers: ytHeaders, body: JSON.stringify({ context: { client: clientCtx }, videoId: v.video_id }) },
+            1
+          );
+          const s = JSON.stringify(await res.json());
+          if (!pubDate) {
+            const dm = s.match(/"dateText":\{"simpleText":"([^"]+)"\}/);
+            if (dm && dm[1]) {
+              const ts = Date.parse(dm[1]);
+              if (Number.isFinite(ts)) pubDate = new Date(ts).toISOString();
+            }
+          }
+          const lm =
+            s.match(/"accessibilityText":"([^"]*?like this video along with ([\d.,]+(?:\s*(?:thousand|million|[KMB]))?) other people[^"]*)"/i) ||
+            s.match(/"accessibilityText":"([\d.,]+(?:\s*(?:thousand|million|[KMB]))?)\s+likes"/i);
+          if (lm) likeCount = parseCompactCount(lm[2] || lm[1]);
+        } catch (_) {}
+        if (pubDate || tags.length || likeCount !== null) {
+          metaEnrich.set(v.video_id, { published_at: pubDate, yt_category: ytCat, tags, like_count: likeCount });
+        }
+      })
+    );
+    await sleep(120);
+  }
+
+  for (const v of v3Videos) {
+    const enr = metaEnrich.get(v.video_id);
+    if (!enr) continue;
+    if (enr.published_at) {
+      v.published_at = enr.published_at;
+      const ts = Date.parse(enr.published_at);
+      if (Number.isFinite(ts) && ts > 0 && v.views > 0) {
+        const hrs = Math.max(0.25, (Date.now() - ts) / 3600000);
+        v.vph = Math.round(v.views / hrs);
+        if (!v.has_real_delta) {
+          v.current_vph = Math.min(500000, Math.round(v.views / Math.max(2, hrs)));
+        }
+      }
+    }
+    if (enr.yt_category) v.yt_category = enr.yt_category;
+    if (enr.tags.length) v.tags = enr.tags;
+    if (enr.like_count !== null) v.like_count = enr.like_count;
+  }
+
+  // Final drop of synthetic Shorts & >30d videos
+  const maxAgeMs = 30 * 24 * 3600 * 1000;
+  const droppedIds = new Set();
+  const filteredVideos = v3Videos.filter(v => {
+    if (v.channel_name === 'YouTube Shorts' || v.channel_id === 'legacy_596f7554756265205368') {
+      droppedIds.add(v.video_id);
+      return false;
+    }
+    if (v.published_at) {
+      const ts = Date.parse(v.published_at);
+      if (Number.isFinite(ts) && nowMs - ts > maxAgeMs) {
+        droppedIds.add(v.video_id);
+        return false;
+      }
+    }
+    return true;
+  });
+  if (droppedIds.size > 0) {
+    for (const k of Object.keys(v2Feed)) {
+      v2Feed[k] = (v2Feed[k] || []).filter(row => !droppedIds.has(row[0]));
+    }
+  }
+  v3Videos.length = 0;
+  v3Videos.push(...filteredVideos);
+
+  // Multi-topic viral consensus within shard (full cross-shard viral merge also runs in merge-and-publish)
+  const occ = {};
+  for (const v of v3Videos) occ[v.video_id] = (occ[v.video_id] || 0) + 1;
+  for (const v of v3Videos) {
+    if (occ[v.video_id] > 1) v.is_viral = true;
+  }
+
+  crawlStats.duration_ms = Date.now() - CRAWL_START;
+  const v3Payload = {
+    schema_version: 3,
+    shard_id: `shard-${SHARD_ID}`,
+    workflow: 'mesh-audit.yml',
+    region_code: REGION_CODE,
+    captured_at: capturedAtIso,
+    crawl_stats: crawlStats,
+    channels: Array.from(channelsMap.values()),
+    videos: v3Videos,
+  };
+
+  fs.writeFileSync(path.join(__dirname, 'validator_data.json'), JSON.stringify(v2Feed));
+  fs.writeFileSync(path.join(__dirname, 'validator_data_v3.json'), JSON.stringify(v3Payload));
+  console.log(
+    `[Mesh Validator v3] Done in ${crawlStats.duration_ms}ms | Videos: ${v3Videos.length} | Channels: ${channelsMap.size} | DeltaVPH: ${crawlStats.delta_vph_hits} | Filtered: ${crawlStats.filtered_live_or_corrupt} | 429s: ${crawlStats.http_429_count}`
+  );
+}
+
+run().catch(err => {
+  console.error('FATAL Execution Error:', err);
+  process.exit(1);
 });
-if(_droppedIds.size>0){for(const k of Object.keys(_0x192627)){_0x192627[k]=(_0x192627[k]||[]).filter(row=>!_droppedIds.has(row[0]));}}
-_0x5313a4.length=0;_0x5313a4.push(..._filteredVideos);
-crawlStats["duration_ms"]=Date["now"]()-CRAWL_START;const _0x40896b={'schema_version':0x3,'shard_id':"shard-"+SHARD_ID,'workflow':"mesh-audit.yml",'region_code':REGION_CODE,'captured_at':_0x362759,'crawl_stats':crawlStats,'channels':Array["from"](_0x392fab["values"]()),'videos':_0x5313a4};fs["writeFileSync"](path["join"](__dirname,'validator_data.json'),JSON["stringify"](_0x192627)),fs["writeFileSync"](path["join"](__dirname,'validator_data_v3.json'),JSON['stringify'](_0x40896b)),console['log']('[Mesh\x20Validator\x20v3]\x20Done\x20in\x20'+crawlStats['duration_ms']+"ms | Videos: "+_0x5313a4['length']+" | Channels: "+_0x392fab["size"]+" | 429s: "+crawlStats["http_429_count"]);}run()['catch'](_0x2bd40d=>{console["error"]("FATAL Execution Error:",_0x2bd40d),process["exit"](0x1);});
