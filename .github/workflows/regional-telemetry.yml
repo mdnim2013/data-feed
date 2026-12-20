@@ -34,15 +34,30 @@ jobs:
       - name: Run Edge Telemetry Pass
         run: node edge-probe.js
 
-      - name: Publish regional_feed_v3.json to prod Branch
+      - name: Publish regional_feed_v3.json to prod Branch (Clean 1-Commit Snapshot)
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           cp regional_feed_v3.json /tmp/regional_feed_v3.json
-          git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1
-          git checkout -f -B prod refs/remotes/origin/prod
-          cp /tmp/regional_feed_v3.json regional_feed_v3.json
-          git add -f regional_feed_v3.json
-          git commit -m "Sync edge probe telemetry [skip ci]" || echo "No changes to commit"
-          git pull --rebase origin prod || true
-          git push origin prod
+          for attempt in 1 2 3; do
+            git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1 || true
+            git show refs/remotes/origin/prod:mesh_topology.json > /tmp/mesh_topology.json 2>/dev/null || echo '{}' > /tmp/mesh_topology.json
+            git show refs/remotes/origin/prod:tv_feed_latest.json > /tmp/tv_feed_latest.json 2>/dev/null || echo '{}' > /tmp/tv_feed_latest.json
+            git show refs/remotes/origin/prod:prev_views.json > /tmp/prev_views.json 2>/dev/null || echo '{}' > /tmp/prev_views.json
+            git branch -D prod_snap 2>/dev/null || true
+            git checkout --orphan prod_snap
+            git rm -rf --quiet . 2>/dev/null || true
+            cp /tmp/mesh_topology.json mesh_topology.json
+            cp /tmp/tv_feed_latest.json tv_feed_latest.json
+            cp /tmp/prev_views.json prev_views.json
+            cp /tmp/regional_feed_v3.json regional_feed_v3.json
+            git add -f mesh_topology.json tv_feed_latest.json prev_views.json regional_feed_v3.json
+            git commit -m "Snapshot prod regional telemetry [skip ci]"
+            if git push --force origin prod_snap:prod; then
+              echo "Published clean 1-commit prod snapshot on attempt $attempt"
+              exit 0
+            fi
+            echo "Push conflict on attempt $attempt/3; retrying..."
+            sleep $((attempt * 5))
+          done
+          exit 1

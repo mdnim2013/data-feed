@@ -156,7 +156,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Download All Shard Artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@v7
         with:
           path: shards
 
@@ -271,16 +271,27 @@ jobs:
             console.log(`Merged v3 videos=${mergedV3.videos.length}, viral=${viralBestRow.size}, channels=${mergedV3.channels.length}, prev_views=${keptEntries.length}, v2 cats=${Object.keys(mergedFeed).length}`);
           '
 
-      - name: Publish to prod Branch (Preserving regional_feed_v3.json & prev_views.json)
+      - name: Publish to prod Branch (Clean 1-Commit Snapshot Preserving All 4 Prod Files)
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1
-          git checkout -f -B prod refs/remotes/origin/prod
-          cp /tmp/mesh_topology.json mesh_topology.json
-          cp /tmp/tv_feed_latest.json tv_feed_latest.json
-          cp /tmp/prev_views.json prev_views.json
-          git add -f mesh_topology.json tv_feed_latest.json prev_views.json
-          git commit -m "Auto-update mesh topology + prev_views delta state [skip ci]" || echo "No changes to commit"
-          git pull --rebase origin prod || true
-          git push origin prod
+          for attempt in 1 2 3; do
+            git fetch origin +refs/heads/prod:refs/remotes/origin/prod --depth=1 || true
+            git show refs/remotes/origin/prod:regional_feed_v3.json > /tmp/regional_feed_v3.json 2>/dev/null || echo '{}' > /tmp/regional_feed_v3.json
+            git branch -D prod_snap 2>/dev/null || true
+            git checkout --orphan prod_snap
+            git rm -rf --quiet . 2>/dev/null || true
+            cp /tmp/mesh_topology.json mesh_topology.json
+            cp /tmp/tv_feed_latest.json tv_feed_latest.json
+            cp /tmp/prev_views.json prev_views.json
+            cp /tmp/regional_feed_v3.json regional_feed_v3.json
+            git add -f mesh_topology.json tv_feed_latest.json prev_views.json regional_feed_v3.json
+            git commit -m "Snapshot prod mesh topology + prev_views delta state [skip ci]"
+            if git push --force origin prod_snap:prod; then
+              echo "Published clean 1-commit prod snapshot on attempt $attempt"
+              exit 0
+            fi
+            echo "Push conflict on attempt $attempt/3; retrying..."
+            sleep $((attempt * 5))
+          done
+          exit 1
