@@ -333,11 +333,13 @@ async function run() {
           try {
             const pToday = 'EgIIAg==';
             const pWeek = 'EgIIAw==';
+            const isBreakingNiche = /(trailer|news|breaking|cricket|sport|ai_tools|stock|crypto|cinema)/i.test(String(topic.id || ''));
+            // PT-EXPERIENCE-3: Prioritize relevance-first (null) + Weekly (EgIIAw==); only use Today-only on breaking niches
             const reqs = [
-              fetchSearch(ytCfg, kw, pWeek, 1, topicRegion).catch(() => []),
               fetchSearch(ytCfg, kw, null, 1, topicRegion).catch(() => []),
+              fetchSearch(ytCfg, kw, pWeek, 1, topicRegion).catch(() => []),
             ];
-            if (keywords.indexOf(kw) < 2) {
+            if (isBreakingNiche && keywords.indexOf(kw) < 2) {
               reqs.push(fetchSearch(ytCfg, kw, pToday, 1, topicRegion).catch(() => []));
             }
             results = (await Promise.all(reqs)).flat();
@@ -357,7 +359,8 @@ async function run() {
 
             const views = parseCompactCount(item.viewsText) || 0;
             const parsedAgeHrs = parseAgeTextToHours(item.publishedText);
-            if (parsedAgeHrs !== null && parsedAgeHrs > 24 * 30) return;
+            const maxAgeDays = (views >= 50000 || /(science|space|history|4k|nature|diy|wildlife|documentar|walk)/i.test(String(topic.id || ''))) ? 180 : 45;
+            if (parsedAgeHrs !== null && parsedAgeHrs > 24 * maxAgeDays) return;
 
             if (isCorruptViews(views, parsedAgeHrs, item.badges)) {
               crawlStats.filtered_live_or_corrupt++;
@@ -373,9 +376,13 @@ async function run() {
             const prev = prevViewsMap[item.videoId];
             if (prev && typeof prev.views === 'number' && typeof prev.ts === 'number') {
               const dtSecs = (nowMs - prev.ts) / 1000;
-              if (dtSecs >= 1500 && dtSecs <= 48 * 3600) {
+              if (dtSecs >= 1440 && dtSecs <= 48 * 3600) {
                 const dv = Math.max(0, views - prev.views);
-                const rawDelta = Math.round((dv / dtSecs) * 3600);
+                let rawDelta = Math.round((dv / dtSecs) * 3600);
+                // PT-EXPERIENCE-3: YouTube view-rounding spike guard (100K/1M step over <3h on >=1M videos)
+                if (views >= 1000000 && dv > 0 && (dv % 100000 === 0 || dv % 1000000 === 0) && dtSecs < 3 * 3600) {
+                  rawDelta = Math.min(rawDelta, Math.max(Math.round(lifetimeVph * 2.2), 5000));
+                }
                 currentVph = Math.min(500000, rawDelta);
                 hasRealDelta = true;
                 crawlStats.delta_vph_hits++;
@@ -396,6 +403,8 @@ async function run() {
               item.channelId ||
               'legacy_' + Buffer.from(item.channelName || 'Creator').toString('hex').slice(0, 20);
             const isSynthShort = item.channelName === 'YouTube Shorts' || channelId === 'legacy_596f7554756265205368';
+            // PT-EXPERIENCE-3: Keep synthetic 45s YouTube Shorts shelf placeholders out of regular video slots
+            if (isSynthShort) return;
 
             if (!isSynthShort && !channelsMap.has(channelId)) {
               channelsMap.set(channelId, {
