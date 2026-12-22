@@ -1,0 +1,34 @@
+name: Google Trends 1-Hour Global Radar
+
+on:
+  schedule:
+    # Run twice per hour at :05 and :35 for real-time 1-hour YouTube & Web trends
+    - cron: '5,35 * * * *'
+  workflow_dispatch:
+    inputs:
+      time_window:
+        description: 'Google Trends Classic window (now 1-H or now 4-H)'
+        required: false
+        default: 'now 1-H'
+
+jobs:
+  trends-1h-radar:
+    name: Crawl Worldwide 1H YouTube & Web Trends
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run 1-Hour Google Trends Classic Crawler
+        env:
+          WATCHTOP10_URL: ${{ secrets.WATCHTOP10_URL || 'https://watchtop10.com' }}
+          TC_API_KEY: ${{ secrets.TC_API_KEY }}
+          TIME_WINDOW: ${{ github.event.inputs.time_window || 'now 1-H' }}
+          SHARD_ID: '1'
+          RUNNER_KEY: 'gh-data-feed-1h'
+        run: node trends-1h-crawler.js
